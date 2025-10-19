@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>विवाह बायोडाटा — Editable & Dynamic</title>
+
+  <!-- Required libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root{--accent:#6b21a8;--muted:#555}
+    body{font-family: 'Noto Sans Devanagari', sans-serif; margin:10px; color:#222}
+    .container{max-width:800px;margin:0 auto;border:1px solid #eee;padding:22px;padding-bottom:60px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.04)}
+    header{text-align:center;margin-bottom:18px}
+    header h1{font-size:32px;margin:6px 0}
+    header p{margin:0;color:var(--muted)}
+    section{margin:18px 0;padding:14px;border-radius:8px;background:#fafafa;border:1px solid #f0f0f0;position:relative}
+    section h2{margin:0 0 10px 0;color:var(--accent)}
+    label{display:block;font-weight:600;margin-top:8px}
+    input[type=text], input[type=email], input[type=tel], select{width:100%;padding:8px;border-radius:6px;border:1px solid #ddd;margin-top:6px;box-sizing:border-box}
+    textarea{width:100%;max-width:100%;padding:8px;border-radius:6px;border:1px solid #ddd;margin-top:6px;box-sizing:border-box;resize:both;min-height:38px;font-family:inherit}
+    .resizable-field{width:100%;max-width:100%;padding:8px;border-radius:6px;border:1px solid #ddd;margin-top:6px;box-sizing:border-box;resize:both;overflow:auto;min-height:38px;display:block;background:white;font-family:inherit}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow:hidden}
+    .grid>div{min-width:0;overflow:hidden}
+    .full{grid-column:1/-1}
+    .note{font-size:13px;color:var(--muted);margin-top:6px}
+    .actions{text-align:center;margin-top:14px}
+    @media print{.actions{display:none !important;}}
+    button{background:var(--accent);color:#fff;padding:6px 12px;border:none;border-radius:8px;cursor:pointer;margin-top:6px}
+    .add-section-btn{background:#1d4ed8;}
+    .add-field-btn{background:#16a34a;position:absolute;top:10px;right:10px;}
+    .delete-field-btn{background:#dc2626;color:#fff;padding:4px 8px;border:none;border-radius:4px;cursor:pointer;font-size:12px;margin-left:8px;vertical-align:middle}
+    .field-wrapper{position:relative;display:flex;align-items:flex-start;gap:4px;margin-bottom:8px}
+    .field-content{flex:1}
+    .lang-selector{text-align:center;margin-bottom:14px}
+    .lang-btn{background:#555;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer;margin:0 4px}
+    .lang-btn.active{background:#6b21a8}
+    .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center}
+    .modal.show{display:flex}
+    .modal-content{background:white;padding:24px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.2);max-width:300px;text-align:center}
+    .modal-content h3{margin:0 0 16px 0;color:#6b21a8}
+    .modal-btn{display:block;width:100%;padding:12px;margin:8px 0;background:#6b21a8;color:white;border:none;border-radius:8px;cursor:pointer;font-size:16px}
+    .modal-btn:hover{background:#581c87}
+    .modal-btn.secondary{background:#16a34a}
+    .modal-btn.secondary:hover{background:#15803d}
+    @media print{button{display:none !important;}}
+    @media print{.note{display:none !important;}}
+    @media print{.lang-selector{display:none !important;}}
+    @media print{.modal{display:none !important;}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <p style="font-size:24px;font-weight:bold;color:#6b21a8;margin-bottom:12px;">|| ॐ गणेशाय नमः ||</p>
+      <h1 contenteditable="true">विवाहासाठी बायोडाटा / Marriage Biodata</h1>
+      <div class="lang-selector">
+        <button class="lang-btn active" onclick="switchLanguage('marathi')">मराठी</button>
+        <button class="lang-btn" onclick="switchLanguage('english')">English</button>
+      </div>
+    </header>
+
+    <!-- Modal for field size selection -->
+    <div id="fieldSizeModal" class="modal" onclick="closeModal(event)">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 data-mr="फील्ड आकार निवडा" data-en="Select Field Size">फील्ड आकार निवडा</h3>
+        <button class="modal-btn" onclick="addFieldWithSize(false)" data-mr="अर्धा रुंदी" data-en="Half Width"><span class="btn-text">अर्धा रुंदी</span></button>
+        <button class="modal-btn secondary" onclick="addFieldWithSize(true)" data-mr="पूर्ण रुंदी" data-en="Full Width"><span class="btn-text">पूर्ण रुंदी</span></button>
+      </div>
+    </div>
+
+    <div id="biodataContent">
+      <!-- Existing Sections -->
+      <section>
+        <button class="add-field-btn" onclick="showFieldSizeModal(this)" data-mr="+ फील्ड जोडा" data-en="+ Add Field"><span class="btn-text">+ फील्ड जोडा</span></button>
+        <h2 contenteditable="true" data-mr="बायोडाटा" data-en="Biodata">बायोडाटा</h2>
+        <div class="grid">
+          <div><label contenteditable="true" data-mr="पूर्ण नाव" data-en="Full Name">पूर्ण नाव</label><textarea class="resizable-field" rows="1">अमोल रेड्डी</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="जन्मतारीख" data-en="Date of Birth">जन्मतारीख</label><textarea class="resizable-field" rows="1">15 सप्टेंबर 1994</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="उंची" data-en="Height">उंची</label><textarea class="resizable-field" rows="1">5'8" (173 cm)</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="धर्म / जाती" data-en="Religion / Caste">धर्म / जाती</label><textarea class="resizable-field" rows="1">हिंदू / रेड्डी</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="शिक्षण" data-en="Education">शिक्षण</label><textarea class="resizable-field" rows="1">B.E. (Computer) — पुणे विद्यापीठ</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="कार्यक्षेत्र" data-en="Occupation">कार्यक्षेत्र</label><textarea class="resizable-field" rows="1">सॉफ्टवेअर इंजिनिअर</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div class="full"><label contenteditable="true" data-mr="लघु परिचय" data-en="Short Bio / About">लघु परिचय</label><textarea class="resizable-field" rows="1">मी एक शांत, जबाबदार आणि पारिवारिक-मूल्ये असलेला व्यक्ती आहे. आवडी: प्रवास, वाचन, क्रिकेट.</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+        </div>
+      </section>
+
+      <section>
+        <button class="add-field-btn" onclick="showFieldSizeModal(this)" data-mr="+ फील्ड जोडा" data-en="+ Add Field"><span class="btn-text">+ फील्ड जोडा</span></button>
+        <h2 contenteditable="true" data-mr="कौटुंबिक माहिती" data-en="Family Information">कौटुंबिक माहिती</h2>
+        <div class="grid">
+          <div><label contenteditable="true" data-mr="पालकांचे नाव" data-en="Parents">पालकांचे नाव</label><textarea class="resizable-field" rows="1">श्री. नारायण रेड्डी</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="बंधू-बहिण" data-en="Siblings">बंधू-बहिण</label><textarea class="resizable-field" rows="1">एक तरुण भाऊ (विवाहित)</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="कुटुंबाची स्थीती" data-en="Family Status">कुटुंबाची स्थीती</label><textarea class="resizable-field" rows="1">मध्यम वर्गीय, पारंपरिक</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="स्थायी पत्ता" data-en="Permanent Address">स्थायी पत्ता</label><textarea class="resizable-field" rows="1">शिव शिवार, पुणे - 411005</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div class="full"><label contenteditable="true" data-mr="अधिक माहिती" data-en="Any other family details">अधिक माहिती</label><textarea class="resizable-field" rows="1">कौटुंबिक मूल्ये पारंपरिक पण समकालीन विचारांचे. सर्व सदस्य शिक्षित आहेत.</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+        </div>
+      </section>
+
+      <section>
+        <button class="add-field-btn" onclick="showFieldSizeModal(this)" data-mr="+ फील्ड जोडा" data-en="+ Add Field"><span class="btn-text">+ फील्ड जोडा</span></button>
+        <h2 contenteditable="true" data-mr="संपर्काची माहिती" data-en="Contact Information">संपर्काची माहिती</h2>
+        <div class="grid">
+          <div><label contenteditable="true" data-mr="मोबाईल" data-en="Mobile">मोबाईल</label><textarea class="resizable-field" rows="1">+91 98XXXXXXXX</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="ईमेल" data-en="Email">ईमेल</label><textarea class="resizable-field" rows="1">amol.patil@example.com</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="सध्याचा पत्ता" data-en="Current Address">सध्याचा पत्ता</label><textarea class="resizable-field" rows="1">पुणे — आरामंद शहरी भाग</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div><label contenteditable="true" data-mr="लिंक" data-en="LinkedIn / Profile">लिंक</label><textarea class="resizable-field" rows="1">linkedin.com/in/amolpatil</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+          <div class="full"><label contenteditable="true" data-mr="संपर्कासाठी नोट्स" data-en="Notes for contact">संपर्कासाठी नोट्स</label><textarea class="resizable-field" rows="1">सकाळी 9-6 मध्ये कॉल करा. कुटुंबीयांची भेट आवश्यक असल्यास आधी कॉल करा.</textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="× हटवा" data-en="× Delete"><span class="btn-text">× हटवा</span></button></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="actions">
+      <button id="addSectionBtn" class="add-section-btn" data-mr="+ विभाग जोडा" data-en="+ Add Section"><span class="btn-text">+ विभाग जोडा</span></button>
+      <button id="singlePagePDF" data-mr="PDF तयार करा" data-en="Generate PDF"><span class="btn-text">PDF तयार करा</span></button>
+      <p class="note">हे बटण वापरल्यास सर्व माहिती एकाच A4 पानावर फिट होईल आणि नवीन टॅबमध्ये PDF पूर्वदर्शन होईल.</p>
+    </div>
+  </div>
+
+  <script>
+    // Language switcher
+    let currentLang = 'marathi';
+    let currentSection = null;
+
+    function switchLanguage(lang) {
+      currentLang = lang;
+
+      // Update button active states
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      event.target.classList.add('active');
+
+      // Update all labels
+      document.querySelectorAll('label[data-mr]').forEach(label => {
+        if(lang === 'marathi') {
+          label.textContent = label.getAttribute('data-mr');
+        } else {
+          label.textContent = label.getAttribute('data-en');
+        }
+      });
+
+      // Update section headings
+      document.querySelectorAll('h2[data-mr]').forEach(heading => {
+        if(lang === 'marathi') {
+          heading.textContent = heading.getAttribute('data-mr');
+        } else {
+          heading.textContent = heading.getAttribute('data-en');
+        }
+      });
+
+      // Update all buttons including modal
+      document.querySelectorAll('[data-mr]').forEach(elem => {
+        const btnText = elem.querySelector('.btn-text');
+        if(btnText) {
+          if(lang === 'marathi') {
+            btnText.textContent = elem.getAttribute('data-mr');
+          } else {
+            btnText.textContent = elem.getAttribute('data-en');
+          }
+        } else if(!elem.tagName.match(/LABEL|H2|BUTTON/)) {
+          // For modal title
+          if(lang === 'marathi') {
+            elem.textContent = elem.getAttribute('data-mr');
+          } else {
+            elem.textContent = elem.getAttribute('data-en');
+          }
+        }
+      });
+
+      // Update textarea placeholders
+      document.querySelectorAll('textarea[data-placeholder-mr]').forEach(textarea => {
+        if(lang === 'marathi') {
+          textarea.placeholder = textarea.getAttribute('data-placeholder-mr');
+        } else {
+          textarea.placeholder = textarea.getAttribute('data-placeholder-en');
+        }
+      });
+    }
+
+    function showFieldSizeModal(button) {
+      currentSection = button.parentElement;
+      document.getElementById('fieldSizeModal').classList.add('show');
+    }
+
+    function closeModal(event) {
+      if(event.target.classList.contains('modal')) {
+        document.getElementById('fieldSizeModal').classList.remove('show');
+        currentSection = null;
+      }
+    }
+
+    // FIX: Add field with language-aware label text
+    function addFieldWithSize(isFullWidth) {
+      if(!currentSection) return;
+
+      const grid = currentSection.querySelector('.grid');
+      const newFieldDiv = document.createElement('div');
+      if(isFullWidth) {
+        newFieldDiv.className = 'full';
+      }
+
+      // FIX: Set label text based on current language
+      const labelTextMr = 'नवीन फील्ड';
+      const labelTextEn = 'New Field';
+      const labelText = currentLang === 'marathi' ? labelTextMr : labelTextEn;
+      const deleteBtnTextMr = '× हटवा';
+      const deleteBtnTextEn = '× Delete';
+      const deleteBtnText = currentLang === 'marathi' ? deleteBtnTextMr : deleteBtnTextEn;
+
+      // FIX: Set placeholder text based on current language
+      const placeholderTextMr = 'माहिती प्रविष्ट करा';
+      const placeholderTextEn = 'Enter information';
+      const placeholderText = currentLang === 'marathi' ? placeholderTextMr : placeholderTextEn;
+
+      newFieldDiv.innerHTML = '<label contenteditable="true" data-mr="' + labelTextMr + '" data-en="' + labelTextEn + '">' + labelText + '</label><textarea class="resizable-field" rows="1" placeholder="' + placeholderText + '" data-placeholder-mr="' + placeholderTextMr + '" data-placeholder-en="' + placeholderTextEn + '"></textarea><button class="delete-field-btn" onclick="deleteField(this)" data-mr="' + deleteBtnTextMr + '" data-en="' + deleteBtnTextEn + '"><span class="btn-text">' + deleteBtnText + '</span></button>';
+      grid.appendChild(newFieldDiv);
+
+      document.getElementById('fieldSizeModal').classList.remove('show');
+      currentSection = null;
+    }
+
+    function deleteField(button) {
+      const fieldDiv = button.closest('div');
+      if(fieldDiv && confirm(currentLang === 'marathi' ? 'हे फील्ड हटवायचे आहे का?' : 'Delete this field?')) {
+        fieldDiv.remove();
+      }
+    }
+
+    
+
+
+
+
+    // Function to add new section
+    document.getElementById('addSectionBtn').addEventListener('click', function(){
+      const biodataContent = document.getElementById('biodataContent');
+      const newSection = document.createElement('section');
+      newSection.innerHTML = `
+        <button class="add-field-btn" onclick="showFieldSizeModal(this)" data-mr="+ फील्ड जोडा" data-en="+ Add Field"><span class="btn-text">+ फील्ड जोडा</span></button>
+        <h2 contenteditable="true">नवीन विभाग (New Section)</h2>
+        <div class="grid"></div>
+      `;
+      biodataContent.appendChild(newSection);
+
+      // Attach add-field functionality to new section button
+      newSection.querySelector('.add-field-btn').addEventListener('click', function(){ addField(this); });
+    });
+
+    // Single-page PDF Preview
+    document.getElementById('singlePagePDF').addEventListener('click', async function(){
+      const element = document.querySelector('.container');
+      try {
+        const buttons = element.querySelectorAll('button');
+        const actions = element.querySelector('.actions');
+        const langSelector = element.querySelector('.lang-selector');
+        const modal = document.getElementById('fieldSizeModal');
+        buttons.forEach(btn => btn.style.display = 'none');
+        if(actions) actions.style.display = 'none';
+        if(langSelector) langSelector.style.display = 'none';
+        if(modal) modal.style.display = 'none';
+
+        const canvas = await html2canvas(element, { scale: 2, useCORS: true });
+
+        buttons.forEach(btn => btn.style.display = '');
+        if(actions) actions.style.display = '';
+        if(langSelector) langSelector.style.display = '';
+
+        const imgData = canvas.toDataURL('image/jpeg', 1.0);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+
+        pdf.setDrawColor(107, 33, 168);
+        pdf.setLineWidth(0.8);
+        pdf.rect(8, 8, pdfWidth - 16, pdfHeight - 16);
+        pdf.setLineWidth(0.4);
+        pdf.rect(10, 10, pdfWidth - 20, pdfHeight - 20);
+
+        const borderMargin = 12;
+        const availableWidth = pdfWidth - (borderMargin * 2);
+        const availableHeight = pdfHeight - (borderMargin * 2);
+        const imgWidth = canvas.width * 0.264583;
+        const imgHeight = canvas.height * 0.264583;
+        const scale = Math.min(availableWidth / imgWidth, availableHeight / imgHeight);
+        const renderWidth = imgWidth * scale;
+        const renderHeight = imgHeight * scale;
+        const marginX = (pdfWidth - renderWidth) / 2;
+        const marginY = borderMargin;
+        pdf.addImage(imgData, 'JPEG', marginX, marginY, renderWidth, renderHeight);
+        const pdfBlob = pdf.output('bloburl');
+        window.open(pdfBlob, '_blank');
+      } catch (err) {
+        console.error('Error generating PDF:', err);
+        alert(currentLang === 'marathi' ? 'PDF तयार करताना त्रुटी आली.' : 'Error creating PDF.');
+      }
+    });
+  </script>
+</body>
+</html>
